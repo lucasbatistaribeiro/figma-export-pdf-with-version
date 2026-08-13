@@ -42,6 +42,33 @@
     border-top: 1px solid var(--border);
   }
 
+  /* Scrollbars no tema: sem isto ficam com o padrão claro do navegador,
+     gritantes no tema escuro. Os tokens (--border/--text-secondary) vêm do
+     Figma, então claro/escuro acompanham sozinhos. Vale para a página, a
+     lista de telas e os detalhes de erro. Só pseudo-elementos WebKit de
+     propósito: declarar scrollbar-color os desativaria no Chromium. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 999px;
+    /* borda transparente + padding-box = respiro entre o polegar e a borda */
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-secondary);
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
   .label {
     display: block;
     font-weight: 600;
