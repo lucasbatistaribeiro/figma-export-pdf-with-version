@@ -140,7 +140,11 @@ Depois de calcular, exportar é instantâneo — os bitmaps ficam em cache e sã
 
 ## 📦 Compactar em .zip
 
-Marcando **Compactar em .zip**, tudo vira **um único download** em vez de vários. Aparece um campo para o nome do pacote, já preenchido com o nome do arquivo:
+Com o check **Compactar em .zip** ligado, tudo vira **um único download** em vez de vários. Junto dele aparece o campo do nome do pacote, já preenchido com o nome do documento:
+
+> **Com 2+ arquivos no modo *Arquivos separados*, o check já vem ligado.** No Figma Desktop cada download abre um diálogo *"Salvar como"* próprio — exportar 8 telas soltas seriam 8 diálogos — e há relatos no fórum de um teto de ~10 downloads por execução de plugin. O `.zip` transforma isso em **um** diálogo. É o mesmo padrão do export nativo do Figma e de plugins como o TinyImage.
+>
+> Enquanto a decisão é do automático, ela acompanha o contexto: no *PDF único* (que já gera um arquivo só) o check desliga sozinho, e alternar de modo o refaz. **Desmarcar com vários arquivos é uma escolha sua** — fica guardada entre sessões e o plugin para de decidir. Para devolver a decisão ao automático, basta deixar o check no estado que ele escolheria.
 
 ```
 Entrega Sprint 12-05.08.2026-v.1.0.zip — até 259 KB
@@ -218,10 +222,10 @@ Os detalhes trazem o passo em que o plugin estava, a tela envolvida, a configura
 
 - **Skeleton na exportação** — o formulário vira blocos pulsantes e o botão ganha spinner, contador `3/8` e barra de progresso, sem salto de layout.
 - **Erro com detalhes** — a animação é cancelada e um painel mostra a mensagem, a etapa, a tela envolvida, a configuração e o stack, com botão para copiar.
-- **Só o que faz sentido aparece** — o seletor de modo surge com 2+ telas; o campo de nome do `.zip`, ao marcar o check.
+- **Só o que faz sentido aparece** — o seletor de modo surge com 2+ telas; o campo de nome do `.zip`, quando o check está ligado (por você ou pelo automático).
 - **Rodapé fixo** — o botão **Exportar** e as mensagens (sucesso ou erro) ficam sempre visíveis na base da janela; o formulário rola por trás. `Ctrl/Cmd+Enter` também exporta.
 - **Tema nativo** — segue automaticamente o tema claro/escuro do Figma (`themeColors`), e respeita `prefers-reduced-motion`.
-- **Preferências lembradas** — modo, compressão, sufixo de layout e `.zip` ficam salvos entre sessões (`clientStorage`); quem exporta sempre do mesmo jeito abre o plugin já configurado. Nome e versão não são lembrados de propósito: mudam a cada entrega.
+- **Preferências lembradas** — modo, compressão e sufixo de layout ficam salvos entre sessões (`clientStorage`); o `.zip` é lembrado quando foi escolha sua (sem escolha, o automático decide pelo contexto). Nome e versão não são lembrados de propósito: mudam a cada entrega.
 
 ## ⚙️ Instalação (modo desenvolvimento)
 
@@ -249,11 +253,11 @@ Como o plugin ainda não está publicado na Figma Community, você o roda localm
    - **Sufixo de layout** — marque para adicionar `(desktop)`/`(mobile)` ao nome
 5. Escolha as opções de saída:
    - **Compressão** — deixe o slider em *Nenhuma* para PDF vetorial, ou arraste até um dos níveis
-   - **Compactar em .zip** — marque para receber um único arquivo, e dê um nome a ele
+   - **Compactar em .zip** — já vem marcado com 2+ arquivos (um download em vez de vários); dê um nome ao pacote, ou desmarque se quiser os arquivos soltos
 6. *(Opcional)* Clique em **calcular tamanhos**, ao lado de *Compressão*, para ver o peso de cada arquivo antes de exportar.
 7. Clique em **Exportar** — o download começa automaticamente com os nomes montados.
 
-> Ao exportar vários arquivos soltos, o navegador pode pedir permissão para "baixar vários arquivos". Aceite uma vez e os seguintes passam direto — ou marque **Compactar em .zip**, que baixa um arquivo só e não dispara o aviso.
+> Ao exportar vários arquivos **soltos** (com o `.zip` desmarcado): no navegador, aceite uma vez a permissão de "baixar vários arquivos"; no **Figma Desktop**, cada arquivo abre o seu próprio "Salvar como" — por isso o `.zip` vem ligado por padrão quando há 2+ arquivos.
 
 ## 🗂️ Estrutura do projeto
 

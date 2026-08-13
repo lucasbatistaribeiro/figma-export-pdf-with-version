@@ -740,6 +740,11 @@
       <span class="check-hint">— um único download</span>
     </label>
 
+    <div class="note" id="zipAutoNote" style="display:none">
+      Com vários arquivos, o Figma pede um “salvar” para cada um. O .zip junta
+      tudo num download só — desmarque se preferir os arquivos soltos.
+    </div>
+
     <div id="zipNameWrap" style="display:none; margin-top:10px">
       <div class="label-row">
         <label class="label" for="zipName" style="margin-bottom:0">Nome do .zip</label>
@@ -789,6 +794,7 @@
   const singleFinalEl = document.getElementById("singleFinal");
   const restoreSingleNameLink = document.getElementById("restoreSingleName");
   const zipFinalEl = document.getElementById("zipFinal");
+  const zipAutoNoteEl = document.getElementById("zipAutoNote");
   const layoutCheckbox = document.getElementById("layout");
   const compressSlider = document.getElementById("compress");
   const qLabels = [...document.querySelectorAll(".qlabels button")];
@@ -831,6 +837,11 @@
   let nameInitialized = false;
   let busy = false;            // exportando
   let measuring = false;       // calculando tamanhos
+
+  // O estado do .zip diverge do que o automático escolheria? Enquanto não
+  // divergir, o plugin decide sozinho (ver applyAutoZip). Declarado aqui,
+  // junto do resto do estado, porque collectSettings/applySettings o leem.
+  let zipTouched = false;
 
   // Nomes trocados à mão. Chaveado por id do nó e mantido por toda a sessão:
   // tirar e recolocar uma tela na seleção não perde o que já foi digitado.
@@ -984,19 +995,29 @@
       compress: compressName(),
       layout: layoutCheckbox.checked,
       zip: zipCheckbox.checked,
+      // sem isso não dá para distinguir "desmarcou de propósito" de
+      // "nunca mexeu" — e o automático só pode agir no segundo caso
+      zipTouched,
       nameSuffix: nameSuffixCheckbox.checked,
     };
   }
 
   let saveTimer = null;
+  function postSettings() {
+    parent.postMessage(
+      { pluginMessage: { type: "saveSettings", settings: collectSettings() } },
+      "*"
+    );
+  }
+  // Debounce para rajadas (arrastar o slider). Fechar o plugin mata timers
+  // pendentes, então interações discretas usam saveSettingsNow().
   function saveSettings() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      parent.postMessage(
-        { pluginMessage: { type: "saveSettings", settings: collectSettings() } },
-        "*"
-      );
-    }, 200);
+    saveTimer = setTimeout(postSettings, 200);
+  }
+  function saveSettingsNow() {
+    clearTimeout(saveTimer);
+    postSettings();
   }
 
   // Aplica as preferências salvas na abertura, validando cada campo —
@@ -1024,8 +1045,22 @@
     }
 
     layoutCheckbox.checked = !!s.layout;
-    zipCheckbox.checked = !!s.zip;
-    zipNameWrapEl.style.display = s.zip ? "block" : "none";
+    // O valor salvo do .zip só vale se foi uma escolha do usuário; sem
+    // isso, o applyAutoZip() decide pelo contexto (nº de arquivos).
+    // Migração: blobs antigos não têm zipTouched. zip:true era
+    // necessariamente uma escolha (o check nascia desligado); zip:false é
+    // indistinguível de "nunca mexeu" e fica com o automático.
+    // E se o usuário já mexeu NESTA sessão (settings chega assíncrono),
+    // a decisão dele não é sobrescrita pelo storage.
+    if (!zipTouched) {
+      zipTouched = "zipTouched" in s ? !!s.zipTouched : s.zip === true;
+      if (zipTouched) {
+        zipCheckbox.checked = !!s.zip;
+        zipNameWrapEl.style.display = s.zip ? "block" : "none";
+        // o nome do pacote NÃO é semeado aqui: docName ainda é o
+        // placeholder — o primeiro "info" semeia com o nome real
+      }
+    }
 
     // O sufixo é automático (nome do documento): guarda só a escolha de usá-lo.
     nameSuffixCheckbox.checked = !!s.nameSuffix;
@@ -1090,9 +1125,35 @@
     return `-${todayStr()}-v.${currentVersion()}.pdf`;
   }
 
-  // Evita dois arquivos com o mesmo nome no mesmo lote.
   function zipEnabled() {
     return zipCheckbox.checked;
+  }
+
+  // No Figma Desktop cada download abre um "salvar como" próprio (e há um
+  // teto de ~10 por execução), então com vários arquivos o .zip liga por
+  // padrão — um diálogo em vez de N. O que o automático escolheria agora:
+  function autoZipValue() {
+    return nodes.length > 1 && currentMode() === "separate";
+  }
+
+  // Único dono da coreografia de ligar/desligar o zip (check + campo de
+  // nome). O nome só é semeado com o campo vazio e sem foco — nunca por
+  // cima do que o usuário digitou ou está digitando.
+  function setZipEnabled(on) {
+    zipCheckbox.checked = on;
+    zipNameWrapEl.style.display = on ? "block" : "none";
+    if (on && !zipNameInput.value.trim() && document.activeElement !== zipNameInput) {
+      zipNameInput.value = docName;
+    }
+  }
+
+  function applyAutoZip() {
+    // com export/medição em voo o formulário está congelado: mudar o check
+    // aqui dessincronizaria a UI do lote que está sendo gerado
+    if (busy || measuring) return;
+    const auto = autoZipValue();
+    if (!zipTouched && zipCheckbox.checked !== auto) setZipEnabled(auto);
+    zipAutoNoteEl.style.display = !zipTouched && auto ? "block" : "none";
   }
 
   // Nome base do .zip: campo próprio, caindo no nome do documento. Não usa o
@@ -1948,6 +2009,7 @@
 
   function refresh() {
     modeFieldEl.style.display = nodes.length > 1 ? "block" : "none";
+    applyAutoZip();
     renderList();
     renderTotals();
     updatePreview();
@@ -2115,13 +2177,15 @@
   });
 
   zipCheckbox.addEventListener("change", () => {
-    zipNameWrapEl.style.display = zipCheckbox.checked ? "block" : "none";
-    // ao ligar, parte do nome do documento em vez de deixar o campo vazio
-    if (zipCheckbox.checked && !zipNameInput.value.trim()) {
-      zipNameInput.value = docName;
-    }
+    // A intenção só vira trava quando DIVERGE do que o automático faria:
+    // desmarcar com 5 telas é uma escolha a respeitar; devolver o check ao
+    // estado automático devolve a decisão ao plugin. Sem isso, um marca-
+    // desmarca por curiosidade desligaria o automático para sempre.
+    zipTouched = zipCheckbox.checked !== autoZipValue();
+    setZipEnabled(zipCheckbox.checked);
     refresh();
-    saveSettings();
+    // escolha explícita não pode se perder no debounce se o plugin fechar
+    saveSettingsNow();
   });
 
   zipNameInput.addEventListener("input", updatePreview);
@@ -2373,6 +2437,16 @@
       if (!nameInitialized) {
         nameSuffixHintEl.textContent = '— adiciona "' + docName + '" ao nome';
         nameInitialized = true;
+      }
+
+      // O applySettings pode ter aberto o campo do .zip antes de docName
+      // existir; semeia na primeira oportunidade com o nome real.
+      if (
+        zipCheckbox.checked &&
+        !zipNameInput.value.trim() &&
+        document.activeElement !== zipNameInput
+      ) {
+        zipNameInput.value = docName;
       }
 
       // A mensagem de seleção não exportável mora no estado vazio da lista,
